@@ -99,3 +99,15 @@ export const BUILTIN_DIELECTRICS: Record<string, { name: string; definition: Mat
   TiO2: { name: 'TiO₂', definition: { model: 'cauchy', coefficients: [2.24, 0.0436, 0] } },
   ZnS: { name: 'ZnS', definition: { model: 'cauchy', coefficients: [2.199, 0.0546, 0] } },
 };
+
+/** Editable definition for an existing material: parametric when known, otherwise sampled n,k table (380–780 nm, 10 nm). */
+export function editableDefinition(key: string, material: OpticalMaterial, known?: MaterialDefinition): MaterialDefinition {
+  const def = known ?? BUILTIN_DIELECTRICS[key]?.definition;
+  if (def) return def;
+  const rows: NKRow[] = [];
+  for (let l = 380; l <= 780; l += 10) {
+    const { n, k } = material.nk(l);
+    rows.push([l, Number(n.toFixed(5)), Number(k.toFixed(5))]);
+  }
+  return { model: 'table', rows };
+}
