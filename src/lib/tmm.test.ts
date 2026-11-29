@@ -4,7 +4,8 @@ import { reflectance } from './tmm';
 
 describe('tmm', () => {
   it('bare glass at normal incidence matches Fresnel', () => {
-    const n = 1.5046 + 0.0042 / 0.55 ** 2;
+    const L2 = 0.55 ** 2;
+    const n = Math.sqrt(1 + 1.03961212 * L2 / (L2 - 0.00600069867) + 0.231792344 * L2 / (L2 - 0.0200179144) + 1.01046945 * L2 / (L2 - 103.560653));
     expect(reflectance('Air', [], 'Glass', 550)).toBeCloseTo(((n - 1) / (n + 1)) ** 2, 6);
   });
   it('quarter-wave MgF2 on glass reduces reflectance', () => {

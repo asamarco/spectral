@@ -1,7 +1,7 @@
 // Coherent thin-film transfer-matrix (Airy recursion) solver for planar isotropic stacks.
 // Refractive index convention: N = n + i k, fields ~ exp(i(kz - wt)).
 import { COPPER_NK, TITANIUM_NK } from './data/metalOpticalConstants';
-import { interpolateNK, type MaterialRegistry, type OpticalMaterial } from './opticalMaterials';
+import { BUILTIN_DIELECTRICS, createOpticalMaterial, interpolateNK, type MaterialRegistry, type OpticalMaterial } from './opticalMaterials';
 
 export type Complex = { re: number; im: number };
 const c = (re: number, im = 0): Complex => ({ re, im });
@@ -50,16 +50,7 @@ const table = (rows: [number, number, number][]) => (l: number): Complex => {
 // Approximate literature values (visible range) — suitable for colour design, not metrology.
 export const MATERIALS: Record<MaterialKey, Material> = {
   Air: { name: 'Air', nk: () => c(1, 0) },
-  Water: { name: 'Water', nk: cauchy(1.324, 0.00306) },
-  MgF2: { name: 'MgF₂', nk: cauchy(1.370, 0.0026) },
-  SiO2: { name: 'SiO₂', nk: cauchy(1.4485, 0.00354) },
-  Glass: { name: 'Glass (BK7)', nk: cauchy(1.5046, 0.0042) },
-  Al2O3: { name: 'Al₂O₃', nk: cauchy(1.7546, 0.0059) },
-  HfO2: { name: 'HfO₂', nk: cauchy(1.875, 0.0175) },
-  ZnO: { name: 'ZnO', nk: cauchy(1.92, 0.03) },
-  Si3N4: { name: 'Si₃N₄', nk: cauchy(1.98, 0.0161) },
-  Ta2O5: { name: 'Ta₂O₅', nk: cauchy(2.05, 0.0228) },
-  TiO2: { name: 'TiO₂', nk: cauchy(2.24, 0.0436) },
+  ...Object.fromEntries(Object.entries(BUILTIN_DIELECTRICS).map(([k, d]) => [k, createOpticalMaterial(d.name, d.definition)])),
   Si: {
     name: 'Si (crystalline)', nk: table([
       [380, 5.98, 0.60], [400, 5.57, 0.387], [450, 4.67, 0.145], [500, 4.30, 0.073], [550, 4.08, 0.041],

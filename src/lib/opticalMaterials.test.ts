@@ -54,3 +54,12 @@ test('both new metals produce finite spectra across 380–780 nm', () => {
     }
   }
 });
+import { BUILTIN_DIELECTRICS } from './opticalMaterials';
+test('BK7 Sellmeier gives n≈1.5168 at 587.6 nm', () => {
+  const m = createOpticalMaterial('BK7', BUILTIN_DIELECTRICS.Glass.definition);
+  expect(m.nk(587.6).re).toBeCloseTo(1.5168, 3);
+});
+test('ZnS has n≈2.37 at 550 nm', () => {
+  const m = createOpticalMaterial('ZnS', BUILTIN_DIELECTRICS.ZnS.definition);
+  expect(Math.abs(m.nk(550).re - 2.37)).toBeLessThan(0.03);
+});

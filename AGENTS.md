@@ -5,3 +5,4 @@
 - Conversion UI defaults live in src/lib/conversionSettings.ts so initial settings can be tested independently of rendering.
 - Custom optical materials use pure model/table validation in src/lib/opticalMaterials.ts and an explicit per-designer registry passed to TMM; this keeps live updates isolated without mutating built-in materials.
 - Cu and Ti use attributed Johnson–Christy data in src/lib/data/metalOpticalConstants.ts so built-in absorbing materials have traceable optical constants.
+- Built-in dielectrics are parametric definitions (BUILTIN_DIELECTRICS in src/lib/opticalMaterials.ts) so the material editor can copy and edit them.

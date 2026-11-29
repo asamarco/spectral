@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { createOpticalMaterial, parseNKTable, type MaterialDefinition, type OpticalMaterial } from '@/lib/opticalMaterials';
+import { BUILTIN_DIELECTRICS, createOpticalMaterial, parseNKTable, type MaterialDefinition, type OpticalMaterial } from '@/lib/opticalMaterials';
 
 export interface CustomMaterialEntry { material: OpticalMaterial; definition: MaterialDefinition }
 interface Props {
@@ -82,6 +82,15 @@ export function MaterialEditor({ entries, onSave, onDelete }: Props) {
           <SelectTrigger aria-label="Edit custom material"><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="new">New material</SelectItem>{Object.entries(entries).map(([id, entry]) => <SelectItem key={id} value={id}>{entry.material.name}</SelectItem>)}</SelectContent>
         </Select>}
+        <Select value="" onValueChange={(id) => {
+          const b = BUILTIN_DIELECTRICS[id];
+          if (!b || b.definition.model === 'table') return;
+          setKey('new'); setError(''); setName(`${b.name} (copy)`); setModel(b.definition.model);
+          setCoefficients(b.definition.coefficients.map(String));
+        }}>
+          <SelectTrigger aria-label="Copy from built-in material"><SelectValue placeholder="Copy from built-in material…" /></SelectTrigger>
+          <SelectContent>{Object.entries(BUILTIN_DIELECTRICS).map(([id, b]) => <SelectItem key={id} value={id}>{b.name} ({b.definition.model === 'cauchy' ? 'Cauchy' : 'Sellmeier'})</SelectItem>)}</SelectContent>
+        </Select>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1"><Label htmlFor="custom-material-name">Name</Label><Input id="custom-material-name" value={name} onChange={(e) => setName(e.target.value)} /></div>
           <div className="space-y-1"><Label htmlFor="custom-material-model">Optical model</Label>

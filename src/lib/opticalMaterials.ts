@@ -85,3 +85,17 @@ export function createOpticalMaterial(name: string, definition: MaterialDefiniti
   }
   return { name: name.trim(), nk };
 }
+/** Built-in parametric dielectrics; exposed so the editor can copy them as editable custom materials. */
+export const BUILTIN_DIELECTRICS: Record<string, { name: string; definition: MaterialDefinition }> = {
+  Water: { name: 'Water', definition: { model: 'cauchy', coefficients: [1.324, 0.00306, 0] } },
+  MgF2: { name: 'MgF₂', definition: { model: 'cauchy', coefficients: [1.370, 0.0026, 0] } },
+  SiO2: { name: 'SiO₂', definition: { model: 'cauchy', coefficients: [1.4485, 0.00354, 0] } },
+  Glass: { name: 'Glass (BK7)', definition: { model: 'sellmeier', coefficients: [1.03961212, 0.231792344, 1.01046945, 0.00600069867, 0.0200179144, 103.560653] } },
+  Al2O3: { name: 'Al₂O₃', definition: { model: 'cauchy', coefficients: [1.7546, 0.0059, 0] } },
+  HfO2: { name: 'HfO₂', definition: { model: 'cauchy', coefficients: [1.875, 0.0175, 0] } },
+  ZnO: { name: 'ZnO', definition: { model: 'cauchy', coefficients: [1.92, 0.03, 0] } },
+  Si3N4: { name: 'Si₃N₄', definition: { model: 'cauchy', coefficients: [1.98, 0.0161, 0] } },
+  Ta2O5: { name: 'Ta₂O₅', definition: { model: 'cauchy', coefficients: [2.05, 0.0228, 0] } },
+  TiO2: { name: 'TiO₂', definition: { model: 'cauchy', coefficients: [2.24, 0.0436, 0] } },
+  ZnS: { name: 'ZnS', definition: { model: 'cauchy', coefficients: [2.199, 0.0546, 0] } },
+};
