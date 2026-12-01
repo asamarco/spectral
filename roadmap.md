@@ -6,3 +6,5 @@
 - [x] Add custom Cauchy and Sellmeier materials and n,k table import.
 - [x] Add sourced Cu and Ti optical constants to default materials.
 - [x] Test custom materials and verify live stack updates.
+- [x] Add layer-specific inline optical editing and remove the built-in-copy selector.
+- [x] Verify live dispersion, reset, repeated-layer isolation, and saved-preset restoration.

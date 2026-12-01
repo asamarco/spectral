@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DispersionView } from '@/components/DispersionView';
 import { Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -6,24 +6,25 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { BUILTIN_DIELECTRICS, createOpticalMaterial, parseNKTable, type MaterialDefinition, type OpticalMaterial } from '@/lib/opticalMaterials';
+import { createOpticalMaterial, parseNKTable, type MaterialDefinition, type OpticalMaterial } from '@/lib/opticalMaterials';
 
 export interface CustomMaterialEntry { material: OpticalMaterial; definition: MaterialDefinition }
 interface Props {
   entries: Record<string, CustomMaterialEntry>;
   onSave: (key: string | undefined, entry: CustomMaterialEntry) => void;
   onDelete: (key: string) => void;
+  inline?: { name: string; definition: MaterialDefinition; onChange: (definition: MaterialDefinition) => void; onReset: () => void };
 }
 const CAUCHY = ['1.5', '0.004', '0'];
 const SELLMEIER = ['1.03961212', '0.231792344', '1.01046945', '0.00600069867', '0.0200179144', '103.560653'];
 
-export function MaterialEditor({ entries, onSave, onDelete }: Props) {
+export function MaterialEditor({ entries, onSave, onDelete, inline }: Props) {
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState('new');
-  const [name, setName] = useState('');
-  const [model, setModel] = useState<MaterialDefinition['model']>('cauchy');
-  const [coefficients, setCoefficients] = useState(CAUCHY);
-  const [text, setText] = useState('');
+  const [name, setName] = useState(inline?.name ?? '');
+  const [model, setModel] = useState<MaterialDefinition['model']>(inline?.definition.model ?? 'cauchy');
+  const [coefficients, setCoefficients] = useState(inline && inline.definition.model !== 'table' ? inline.definition.coefficients.map(String) : CAUCHY);
+  const [text, setText] = useState(inline?.definition.model === 'table' ? inline.definition.rows.map((r) => r.join('\t')).join('\n') : '');
   const [unit, setUnit] = useState<'nm' | 'um'>('nm');
   const [error, setError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -50,6 +51,22 @@ export function MaterialEditor({ entries, onSave, onDelete }: Props) {
         : { model, coefficients: [v[0], v[1], v[2], v[3], v[4], v[5]] });
     } catch { return null; }
   }, [model, coefficients, text, unit, name]);
+  const draft = useMemo(() => {
+    try {
+      if (model !== 'table' && coefficients.some((v) => !v.trim())) throw new Error('Fill in every coefficient.');
+      const v = coefficients.map(Number);
+      const definition: MaterialDefinition = model === 'table' ? { model, rows: parseNKTable(text, unit) }
+        : model === 'cauchy' ? { model, coefficients: [v[0], v[1], v[2]] }
+        : { model, coefficients: [v[0], v[1], v[2], v[3], v[4], v[5]] };
+      createOpticalMaterial(name || 'Layer', definition);
+      return { definition, error: '' };
+    } catch (e) { return { definition: undefined, error: e instanceof Error ? e.message : 'Invalid material.' }; }
+  }, [model, coefficients, text, unit, name]);
+  const onInlineChange = inline?.onChange;
+  useEffect(() => {
+    if (draft.definition) onInlineChange?.(draft.definition);
+  }, [draft, onInlineChange]);
+
   const save = () => {
     try {
       if (coefficients.some((v) => !v.trim()) && model !== 'table') throw new Error('Fill in every coefficient.');
@@ -70,29 +87,20 @@ export function MaterialEditor({ entries, onSave, onDelete }: Props) {
 
   return (
     <div className="space-y-3">
-      <Button variant="outline" size="sm" onClick={() => setOpen(!open)} aria-expanded={open}>
+      {!inline && <Button variant="outline" size="sm" onClick={() => setOpen(!open)} aria-expanded={open}>
         <Plus className="mr-1 h-4 w-4" /> Custom materials
-      </Button>
-      {open && <section aria-label="Custom material editor" className="space-y-3 rounded-md border p-3">
-        <div className="flex items-center justify-between gap-2">
+      </Button>}
+      {(open || inline) && <section aria-label={inline ? "Layer material editor" : "Custom material editor"} className={inline ? "space-y-3 border-t pt-3" : "space-y-3 rounded-md border p-3"}>
+        {!inline && <div className="flex items-center justify-between gap-2">
           <Label className="font-medium">Material definition</Label>
           <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Close material editor" onClick={() => setOpen(false)}><X className="h-4 w-4" /></Button>
-        </div>
-        {Object.keys(entries).length > 0 && <Select value={key} onValueChange={load}>
+        </div>}
+        {!inline && Object.keys(entries).length > 0 && <Select value={key} onValueChange={load}>
           <SelectTrigger aria-label="Edit custom material"><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="new">New material</SelectItem>{Object.entries(entries).map(([id, entry]) => <SelectItem key={id} value={id}>{entry.material.name}</SelectItem>)}</SelectContent>
         </Select>}
-        <Select value="" onValueChange={(id) => {
-          const b = BUILTIN_DIELECTRICS[id];
-          if (!b || b.definition.model === 'table') return;
-          setKey('new'); setError(''); setName(`${b.name} (copy)`); setModel(b.definition.model);
-          setCoefficients(b.definition.coefficients.map(String));
-        }}>
-          <SelectTrigger aria-label="Copy from built-in material"><SelectValue placeholder="Copy from built-in material…" /></SelectTrigger>
-          <SelectContent>{Object.entries(BUILTIN_DIELECTRICS).map(([id, b]) => <SelectItem key={id} value={id}>{b.name} ({b.definition.model === 'cauchy' ? 'Cauchy' : 'Sellmeier'})</SelectItem>)}</SelectContent>
-        </Select>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1"><Label htmlFor="custom-material-name">Name</Label><Input id="custom-material-name" value={name} onChange={(e) => setName(e.target.value)} /></div>
+          {!inline && <div className="space-y-1"><Label htmlFor="custom-material-name">Name</Label><Input id="custom-material-name" value={name} onChange={(e) => setName(e.target.value)} /></div>}
           <div className="space-y-1"><Label htmlFor="custom-material-model">Optical model</Label>
             <Select value={model} onValueChange={(v) => { setModel(v as MaterialDefinition['model']); setCoefficients(v === 'sellmeier' ? SELLMEIER : CAUCHY); setError(''); }}>
               <SelectTrigger id="custom-material-model"><SelectValue /></SelectTrigger>
@@ -126,9 +134,9 @@ export function MaterialEditor({ entries, onSave, onDelete }: Props) {
           <Textarea id="nk-table" className="h-32 font-mono text-xs" value={text} onChange={(e) => setText(e.target.value)} placeholder={'380 1.5 0.1\n780 1.4 0.2'} />
         </>}
         {preview ? <DispersionView material={preview} /> : <p className="text-xs text-muted-foreground">Dispersion preview appears once the definition is valid for 380–780 nm.</p>}
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button size="sm" onClick={save}><Save className="mr-1 h-4 w-4" /> {key === 'new' ? 'Add material' : 'Save material'}</Button>
-        {key !== 'new' && <Button size="sm" variant="outline" className="ml-2" onClick={() => {
+        {(error || (inline && draft.error)) && <p role="alert" className="text-sm text-destructive">{error || draft.error}{inline && ' Last valid values remain active.'}</p>}
+        {inline ? <Button size="sm" variant="outline" onClick={inline.onReset}>Revert to default</Button> : <Button size="sm" onClick={save}><Save className="mr-1 h-4 w-4" /> {key === 'new' ? 'Add material' : 'Save material'}</Button>}
+        {!inline && key !== 'new' && <Button size="sm" variant="outline" className="ml-2" onClick={() => {
           if (!confirm(`Delete material "${entries[key]?.material.name}"? Layers using it will switch to a built-in material.`)) return;
           onDelete(key); load('new');
         }}><Trash2 className="mr-1 h-4 w-4" /> Delete material</Button>}

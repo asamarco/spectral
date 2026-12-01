@@ -106,8 +106,8 @@ export function editableDefinition(key: string, material: OpticalMaterial, known
   if (def) return def;
   const rows: NKRow[] = [];
   for (let l = 380; l <= 780; l += 10) {
-    const { n, k } = material.nk(l);
-    rows.push([l, Number(n.toFixed(5)), Number(k.toFixed(5))]);
+    const { re, im } = material.nk(l);
+    rows.push([l, re, im]);
   }
   return { model: 'table', rows };
 }

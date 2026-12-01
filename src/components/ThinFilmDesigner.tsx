@@ -4,14 +4,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { buildAngleList } from '@/lib/angleSweep';
 import { MATERIALS, reflectanceSpectrum, type Layer, type Polarization } from '@/lib/tmm';
 import { MaterialEditor, type CustomMaterialEntry } from '@/components/MaterialEditor';
-import { createOpticalMaterial, type MaterialDefinition, type MaterialRegistry } from '@/lib/opticalMaterials';
+import { editableDefinition, createOpticalMaterial, type MaterialDefinition, type MaterialRegistry } from '@/lib/opticalMaterials';
 
-interface StackLayer extends Layer { id: number }
-interface SavedPreset { label: string; ambient: string; substrate: string; layers: Layer[]; materials?: Record<string, { name: string; definition: MaterialDefinition }> }
+import { resolveLayerMaterials, type EditableLayer } from '@/lib/layerMaterials';
+
+interface StackLayer extends Layer { id: number; customDefinition?: MaterialDefinition }
+interface SavedPreset { label: string; ambient: string; substrate: string; layers: EditableLayer[]; materials?: Record<string, { name: string; definition: MaterialDefinition }> }
 const PRESET_STORAGE = 'thinfilm-user-presets';
 interface Props { onSpectrum: (text: string) => void }
 
@@ -54,21 +56,25 @@ export function ThinFilmDesigner({ onSpectrum }: Props) {
     try { return JSON.parse(localStorage.getItem(PRESET_STORAGE) || '{}'); } catch { return {}; }
   });
   const [presetValue, setPresetValue] = useState('');
+  const [editingLayer, setEditingLayer] = useState<number | null>(null);
+  const [editorVersion, setEditorVersion] = useState(0);
   useEffect(() => { localStorage.setItem(PRESET_STORAGE, JSON.stringify(userPresets)); }, [userPresets]);
   const materials = useMemo(() => ({ ...MATERIALS, ...Object.fromEntries(Object.entries(customMaterials).map(([key, entry]) => [key, entry.material])) }), [customMaterials]);
+
+  const simulation = useMemo(() => resolveLayerMaterials(layers, materials), [layers, materials]);
 
   useEffect(() => {
     if (angleMode === 'sweep') {
       const lines: string[] = [];
       for (const a of buildAngleList(sweepStart, sweepEnd, sweepStep)) {
-        for (const p of reflectanceSpectrum(ambient, layers, substrate, a, pol, 380, 780, 5, materials)) lines.push(`${p.wavelength}\t${a}\t${p.R.toFixed(5)}`);
+        for (const p of reflectanceSpectrum(ambient, simulation.layers, substrate, a, pol, 380, 780, 5, simulation.materials)) lines.push(`${p.wavelength}\t${a}\t${p.R.toFixed(5)}`);
       }
       onSpectrum(lines.join('\n'));
       return;
     }
-    const spec = reflectanceSpectrum(ambient, layers, substrate, angle, pol, 380, 780, 5, materials);
+    const spec = reflectanceSpectrum(ambient, simulation.layers, substrate, angle, pol, 380, 780, 5, simulation.materials);
     onSpectrum(spec.map((p) => `${p.wavelength}\t${p.R.toFixed(5)}`).join('\n'));
-  }, [ambient, substrate, layers, angle, pol, onSpectrum, angleMode, sweepStart, sweepEnd, sweepStep, materials]);
+  }, [ambient, substrate, layers, angle, pol, onSpectrum, angleMode, sweepStart, sweepEnd, sweepStep, simulation]);
 
   const update = (id: number, patch: Partial<StackLayer>) =>
     setLayers((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
@@ -81,7 +87,7 @@ export function ThinFilmDesigner({ onSpectrum }: Props) {
       return copy;
     });
   const applyPreset = (key: string) => {
-    setPresetValue(key);
+    setPresetValue(key); setEditingLayer(null);
     if (key.startsWith('user-')) {
       const p = userPresets[key];
       if (!p) return;
@@ -93,7 +99,7 @@ export function ThinFilmDesigner({ onSpectrum }: Props) {
       const available = { ...materials, ...Object.fromEntries(Object.entries(restored).map(([k, e]) => [k, e.material])) };
       const missing = [p.ambient, p.substrate, ...p.layers.map((l) => l.material)].filter((m) => !available[m]);
       if (missing.length) { alert('This preset uses custom materials that are no longer defined.'); return; }
-      setAmbient(p.ambient); setSubstrate(p.substrate); setLayers(p.layers.map((l) => L(l.material, l.thickness)));
+      setAmbient(p.ambient); setSubstrate(p.substrate); setLayers(p.layers.map((l) => ({ ...L(l.material, l.thickness), customDefinition: l.customDefinition })));
       return;
     }
     const p = PRESETS[key];
@@ -103,7 +109,7 @@ export function ThinFilmDesigner({ onSpectrum }: Props) {
     const label = prompt('Name for this stack preset:')?.trim();
     if (!label) return;
     const key = `user-${crypto.randomUUID()}`;
-    setUserPresets((old) => ({ ...old, [key]: { label, ambient, substrate, layers: layers.map(({ material, thickness }) => ({ material, thickness })), materials: Object.fromEntries([ambient, substrate, ...layers.map((l) => l.material)].filter((k) => customMaterials[k]).map((k) => [k, { name: customMaterials[k].material.name, definition: customMaterials[k].definition }])) } }));
+    setUserPresets((old) => ({ ...old, [key]: { label, ambient, substrate, layers: layers.map(({ material, thickness, customDefinition }) => ({ material, thickness, customDefinition })), materials: Object.fromEntries([ambient, substrate, ...layers.map((l) => l.material)].filter((k) => customMaterials[k]).map((k) => [k, { name: customMaterials[k].material.name, definition: customMaterials[k].definition }])) } }));
     setPresetValue(key);
   };
   const deletePreset = () => {
@@ -139,7 +145,7 @@ export function ThinFilmDesigner({ onSpectrum }: Props) {
         setCustomMaterials((old) => { const c = { ...old }; delete c[key]; return c; });
         setAmbient((a) => (a === key ? 'Air' : a));
         setSubstrate((s) => (s === key ? 'Si' : s));
-        setLayers((ls) => ls.map((l) => (l.material === key ? { ...l, material: 'SiO2' } : l)));
+        setLayers((ls) => ls.map((l) => (l.material === key ? { ...l, material: 'SiO2', customDefinition: undefined } : l)));
       }} onSave={(key, entry) => setCustomMaterials((old) => ({ ...old, [key ?? `custom-${crypto.randomUUID()}`]: entry }))} />
 
       <div className="space-y-2">
@@ -162,9 +168,10 @@ export function ThinFilmDesigner({ onSpectrum }: Props) {
 
         {layers.map((layer, i) => (
           <div key={layer.id} className="rounded-md border bg-muted/30 p-3 space-y-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="w-5 text-xs font-mono text-muted-foreground">{i + 1}</span>
-              <div className="flex-1 min-w-0"><MaterialSelect value={layer.material} onChange={(v) => update(layer.id, { material: v })} materials={materials} /></div>
+              <div className="flex-1 min-w-24"><MaterialSelect value={layer.material} onChange={(v) => { update(layer.id, { material: v, customDefinition: undefined }); setEditorVersion((n) => n + 1); }} materials={materials} /></div>
+              <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={`Edit layer ${i + 1} material`} title="Edit layer material" aria-expanded={editingLayer === layer.id} onClick={() => setEditingLayer(editingLayer === layer.id ? null : layer.id)}><Pencil className="h-4 w-4" /></Button>
               <Input
                 type="number" min={0} step={1}
                 value={layer.thickness}
@@ -177,12 +184,25 @@ export function ThinFilmDesigner({ onSpectrum }: Props) {
               <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => move(i, 1)} disabled={i === layers.length - 1} aria-label="Move layer down"><ArrowDown className="h-4 w-4" /></Button>
               <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setLayers((ls) => ls.filter((l) => l.id !== layer.id))} aria-label="Remove layer"><Trash2 className="h-4 w-4" /></Button>
             </div>
+            {layer.customDefinition && <span className="text-xs text-primary">Customized</span>}
             <Slider
               value={[Math.min(layer.thickness, maxThickness)]}
               min={0} max={maxThickness} step={1}
               onValueChange={(v) => update(layer.id, { thickness: v[0] })}
               aria-label={`Layer ${i + 1} thickness`}
             />
+            {editingLayer === layer.id && materials[layer.material] && <MaterialEditor
+              key={`${layer.id}-${layer.material}-${editorVersion}`}
+              entries={{}} onSave={() => {}} onDelete={() => {}}
+              inline={{ name: materials[layer.material].name,
+                definition: editableDefinition(layer.material, materials[layer.material], layer.customDefinition ?? customMaterials[layer.material]?.definition),
+                onChange: (definition) => setLayers((ls) => {
+                  const current = ls.find((l) => l.id === layer.id);
+                  if (!current || JSON.stringify(current.customDefinition ?? editableDefinition(current.material, materials[current.material], customMaterials[current.material]?.definition)) === JSON.stringify(definition)) return ls;
+                  return ls.map((l) => l.id === layer.id ? { ...l, customDefinition: definition } : l);
+                }),
+                onReset: () => { update(layer.id, { customDefinition: undefined }); setEditorVersion((n) => n + 1); },
+              }} />}
           </div>
         ))}
 
