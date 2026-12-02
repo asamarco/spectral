@@ -1,5 +1,7 @@
 import { useState, useCallback, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { TAB_PARAM, parseInputModeParam, inputModeToParam } from '@/lib/viewTabs';
 import { ThinFilmDesigner } from './ThinFilmDesigner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -358,7 +360,25 @@ export function SpectralConverter({ className }: SpectralConverterProps) {
   const [selectedObserver, setSelectedObserver] = useState<ObserverType>('2');
   const [showGloss, setShowGloss] = useState(false);
   const { toast } = useToast();
-  const [inputMode, setInputMode] = useState<'data' | 'stack'>('data');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [inputMode, setInputMode] = useState<'data' | 'stack'>(
+    () => parseInputModeParam(searchParams.get(TAB_PARAM)) ?? 'data',
+  );
+
+  const handleInputModeChange = useCallback(
+    (mode: 'data' | 'stack') => {
+      setInputMode(mode);
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set(TAB_PARAM, inputModeToParam(mode));
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
   const [stackText, setStackText] = useState('');
   const handleStackSpectrum = useCallback((text: string) => setStackText(text), []);
 
@@ -563,7 +583,7 @@ export function SpectralConverter({ className }: SpectralConverterProps) {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Tabs value={inputMode} onValueChange={(v) => setInputMode(v as 'data' | 'stack')}>
+          <Tabs value={inputMode} onValueChange={(v) => handleInputModeChange(v as 'data' | 'stack')}>
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="data">Measured data</TabsTrigger>
               <TabsTrigger value="stack">Thin-film stack</TabsTrigger>
