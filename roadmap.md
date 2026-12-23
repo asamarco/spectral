@@ -8,3 +8,6 @@
 - [x] Test custom materials and verify live stack updates.
 - [x] Add layer-specific inline optical editing and remove the built-in-copy selector.
 - [x] Verify live dispersion, reset, repeated-layer isolation, and saved-preset restoration.
+- [ ] Add target inputs and tested CIEDE2000/RMS thickness search.
+- [ ] Integrate layer bounds, progress/cancel, one result, apply and revert.
+- [ ] Verify single-angle and sweep optimization in the browser.

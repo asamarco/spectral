@@ -655,7 +655,7 @@ export function SpectralConverter({ className }: SpectralConverterProps) {
           
             </TabsContent>
             <TabsContent value="stack" forceMount className="mt-4 data-[state=inactive]:hidden">
-              <ThinFilmDesigner onSpectrum={handleStackSpectrum} />
+              <ThinFilmDesigner onSpectrum={handleStackSpectrum} illuminant={selectedIlluminant} observer={selectedObserver} />
             </TabsContent>
           </Tabs>
 

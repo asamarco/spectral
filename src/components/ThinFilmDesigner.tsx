@@ -10,12 +10,15 @@ import { MATERIALS, reflectanceSpectrum, type Layer, type Polarization } from '@
 import { MaterialEditor, type CustomMaterialEntry } from '@/components/MaterialEditor';
 import { editableDefinition, createOpticalMaterial, type MaterialDefinition, type MaterialRegistry } from '@/lib/opticalMaterials';
 
+import { StackOptimizerPanel } from './StackOptimizerPanel';
+import type { IlluminantType, ObserverType } from '@/lib/spectralConversion';
+
 import { resolveLayerMaterials, type EditableLayer } from '@/lib/layerMaterials';
 
 interface StackLayer extends Layer { id: number; customDefinition?: MaterialDefinition }
 interface SavedPreset { label: string; ambient: string; substrate: string; layers: EditableLayer[]; materials?: Record<string, { name: string; definition: MaterialDefinition }> }
 const PRESET_STORAGE = 'thinfilm-user-presets';
-interface Props { onSpectrum: (text: string) => void }
+interface Props { onSpectrum: (text: string) => void; illuminant: IlluminantType; observer: ObserverType }
 
 let nextId = 1;
 const L = (material: string, thickness: number): StackLayer => ({ id: nextId++, material, thickness });
@@ -40,7 +43,7 @@ function MaterialSelect({ value, onChange, id, materials }: { value: string; onC
   );
 }
 
-export function ThinFilmDesigner({ onSpectrum }: Props) {
+export function ThinFilmDesigner({ onSpectrum, illuminant, observer }: Props) {
   const [ambient, setAmbient] = useState('Air');
   const [substrate, setSubstrate] = useState('Si');
   const [layers, setLayers] = useState<StackLayer[]>(() => PRESETS.alumina.layers());
@@ -61,7 +64,9 @@ export function ThinFilmDesigner({ onSpectrum }: Props) {
   useEffect(() => { localStorage.setItem(PRESET_STORAGE, JSON.stringify(userPresets)); }, [userPresets]);
   const materials = useMemo(() => ({ ...MATERIALS, ...Object.fromEntries(Object.entries(customMaterials).map(([key, entry]) => [key, entry.material])) }), [customMaterials]);
 
-  const simulation = useMemo(() => resolveLayerMaterials(layers, materials), [layers, materials]);
+  const opticalKey = JSON.stringify(layers.map(({ material, customDefinition }) => ({ material, customDefinition })));
+  const resolvedCatalog = useMemo(() => resolveLayerMaterials(layers, materials).materials, [opticalKey, materials]);
+  const simulation = useMemo(() => ({ ...resolveLayerMaterials(layers, materials), materials: resolvedCatalog }), [layers, materials, resolvedCatalog]);
 
   useEffect(() => {
     if (angleMode === 'sweep') {
@@ -254,6 +259,13 @@ export function ThinFilmDesigner({ onSpectrum }: Props) {
           </Select>
         </div>
       </div>
+      <StackOptimizerPanel
+        request={{ ambient, substrate, layers: simulation.layers, materials: simulation.materials,
+          angles: angleMode === 'single' ? [angle] : buildAngleList(sweepStart, sweepEnd, sweepStep),
+          polarization: pol, illuminant, observer }}
+        layerIds={layers.map(l => l.id)} layerNames={layers.map(l => materials[l.material]?.name ?? l.material)}
+        onApply={thicknesses => setLayers(ls => ls.map((l, i) => ({ ...l, thickness: thicknesses[i] })))}
+      />
       <p className="text-xs text-muted-foreground">Optical constants are approximate literature values; layers are treated as coherent.</p>
     </div>
   );

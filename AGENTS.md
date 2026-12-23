@@ -9,3 +9,5 @@
 - Layer-local optical definitions are serialized on layers and resolved into a private simulation registry by src/lib/layerMaterials.ts; shared catalog materials must remain unchanged.
 - MaterialEditor supports both catalog saving and inline live drafts; only validated drafts affect the simulation, so incomplete input keeps the last valid spectrum.
 - The active input view is synced to the `tab` URL query parameter through src/lib/viewTabs.ts so views are shareable; keep tab parsing in that module rather than reading the URL inline.
+
+- Thickness optimization runs in a cancellable client-side search in src/lib/stackOptimizer.ts with a precomputed color evaluator; score unclipped Lab using CIEDE2000 and RMS over active angles so RGB clipping never drives the search.

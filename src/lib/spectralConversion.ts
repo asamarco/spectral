@@ -234,18 +234,16 @@ function xyzToLabLch(
 }
 
 // Convert XYZ to sRGB (with illuminant-specific white point normalization)
-function xyzToRgb(X: number, Y: number, Z: number, illuminant: IlluminantType, observer: ObserverType = '2', applyGammaCorrection: boolean = true): [number, number, number] {
-  console.log('XYZ input values:', { X, Y, Z });
+function xyzToRgb(X: number, Y: number, Z: number, illuminant: IlluminantType, observer: ObserverType = '2', applyGammaCorrection: boolean = true, white = getWhitePoint(illuminant, observer)): [number, number, number] {
   
   // Illuminant white point for normalization
-  const [whiteX, whiteY, whiteZ] = getWhitePoint(illuminant, observer);
+  const [whiteX, whiteY, whiteZ] = white;
   
   // Normalize by the white point to get relative XYZ (0..1)
   const normalizedX = X / whiteX;
   const normalizedY = Y / whiteY;
   const normalizedZ = Z / whiteZ;
   
-  console.log('Normalized XYZ:', { normalizedX, normalizedY, normalizedZ });
   
   // The sRGB matrix expects XYZ whose white is D65 (0.95047, 1, 1.08883). Relative XYZ above has
   // white = (1, 1, 1) for whatever illuminant is selected, so scale it to the sRGB white first
@@ -259,7 +257,6 @@ function xyzToRgb(X: number, Y: number, Z: number, illuminant: IlluminantType, o
   let g = -0.9689 * sx + 1.8758 * sy + 0.0415 * sz;
   let b = 0.0557 * sx - 0.2040 * sy + 1.0570 * sz;
   
-  console.log('Linear RGB before gamma:', { r, g, b });
   
   // Gamma correction (sRGB standard) - optional
   if (applyGammaCorrection) {
@@ -275,9 +272,7 @@ function xyzToRgb(X: number, Y: number, Z: number, illuminant: IlluminantType, o
     g = gammaCorrect(g);
     b = gammaCorrect(b);
     
-    console.log('Gamma corrected RGB:', { r, g, b });
   } else {
-    console.log('Skipping gamma correction');
   }
   
   // Clamp to valid range and scale to 0-255
@@ -286,7 +281,6 @@ function xyzToRgb(X: number, Y: number, Z: number, illuminant: IlluminantType, o
   b = Math.max(0, Math.min(1, b)) * 255;
   
   const result = [Math.round(r), Math.round(g), Math.round(b)] as [number, number, number];
-  console.log('Final RGB:', result);
   
   return result;
 }
@@ -483,4 +477,24 @@ export function getAvailableObservers(): { key: ObserverType; name: string }[] {
     { key: '2', name: '2° Standard Observer (CIE 1931)' },
     { key: '10', name: '10° Standard Observer (CIE 1964)' }
   ];
+}
+
+/** Precompute the exact midpoint integration used by the UI, without display logging or RGB clipping in the objective. */
+export function createSpectrumColorEvaluator(illuminant: IlluminantType, observer: ObserverType) {
+  const white = getWhitePoint(illuminant, observer);
+  const weights = Array.from({ length: 80 }, (_, i) => {
+    const wavelength = 382.5 + 5 * i;
+    const spd = getIlluminantSPD(wavelength, illuminant) * 5;
+    return getCMF(wavelength, observer).map(v => v * spd);
+  });
+  return (reflectances: number[], preview = false) => {
+    const xyz: [number, number, number] = [0, 0, 0];
+    weights.forEach((w, i) => {
+      const r = (reflectances[i] + reflectances[i + 1]) / 2;
+      w.forEach((v, j) => { xyz[j] += r * v; });
+    });
+    const { lab } = xyzToLabLch(...xyz, white);
+    const rgb = preview ? xyzToRgb(...xyz, illuminant, observer, true, white) : null;
+    return { lab, hex: rgb ? rgbToHex(...rgb) : '' };
+  };
 }
