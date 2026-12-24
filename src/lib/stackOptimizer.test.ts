@@ -52,6 +52,15 @@ describe('color optimization', () => {
     expect(result.colors.map(c => c.angle)).toEqual(req.angles);
     expect(result.score).toBeCloseTo(rmsDeltaE(result.colors.map(c => c.deltaE)), 10);
     expect(result.maxError).toBe(Math.max(...result.colors.map(c => c.deltaE)));
+    expect(result.evaluations).toBeLessThanOrEqual(400);
+  });
+  it('rejects an all-locked stack and accepts a black Lab target', async () => {
+    const req = request(); req.bounds[0].enabled = false;
+    await expect(optimizeStack(req)).rejects.toThrow('at least one layer');
+    req.bounds[0].enabled = true; req.target = [0, 0, 0]; req.maxEvaluations = 150;
+    const result = await optimizeStack(req);
+    expect(Number.isFinite(result.score)).toBe(true);
+    expect(result.evaluations).toBeLessThanOrEqual(150);
   });
   it('rejects invalid bounds and empty angle sweeps', async () => {
     const req = request(); req.bounds[0].max = -1;

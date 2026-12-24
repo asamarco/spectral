@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { deltaE2000, rgbHex, rgbToTargetLab, targetLabToRgb, type Triplet } from '@/lib/colorDifference';
+import { rgbHex, rgbToTargetLab, targetLabToRgb, type Triplet } from '@/lib/colorDifference';
 import { optimizeStack, type OptimizerRequest, type OptimizerResult, type ThicknessBound } from '@/lib/stackOptimizer';
 
 interface Props {
@@ -60,10 +60,10 @@ export function StackOptimizerPanel({ request, layerIds, layerNames, onApply }: 
       <Button variant="ghost" className="h-auto p-0 font-medium" aria-expanded={open} onClick={() => setOpen(!open)}>Target color optimization</Button>
       {open && <>
         <p className="text-xs text-muted-foreground">Adjust selected layer thicknesses to match a target. {request.angles.length > 1 ? `RMS ΔE₀₀ over ${request.angles.length} selected angles.` : `ΔE₀₀ at ${request.angles[0] ?? '—'}°.`}</p>
-        <fieldset disabled={running} className="space-y-3">
+        <fieldset disabled={running} className="min-w-0 space-y-3">
           <div className="flex gap-3 items-end">
             <div className="space-y-1"><Label htmlFor="target-picker" className="text-xs">Color picker</Label><Input id="target-picker" type="color" value={targetHex} className="w-14 h-9 p-1" onChange={e => { const h = e.target.value; changeTarget(rgbToTargetLab([1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) as Triplet), h); }} /></div>
-            <div className="flex-1 space-y-1"><Label htmlFor="target-hex" className="text-xs">Target Hex (sRGB)</Label><Input id="target-hex" value={hexInput} maxLength={7} aria-invalid={invalidHex} className="h-9 font-mono" onChange={e => { const h = e.target.value; setHexInput(h); if (/^#[0-9a-f]{6}$/i.test(h)) changeTarget(rgbToTargetLab([1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) as Triplet), h); }} /></div>
+            <div className="flex-1 space-y-1"><Label htmlFor="target-hex" className="text-xs">Target Hex (sRGB)</Label><Input id="target-hex" value={hexInput} maxLength={7} aria-invalid={invalidHex} className="h-9 font-mono" onChange={e => { const h = e.target.value; setHexInput(h); setResult(null); setApplied(false); setOriginal(null); if (/^#[0-9a-f]{6}$/i.test(h)) changeTarget(rgbToTargetLab([1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) as Triplet), h); }} /></div>
           </div>
           {invalidHex && <p className="text-xs text-destructive">Enter a six-digit Hex color, including #.</p>}
           <div className="grid grid-cols-3 gap-2">
@@ -75,8 +75,8 @@ export function StackOptimizerPanel({ request, layerIds, layerNames, onApply }: 
           <p className="text-xs text-muted-foreground">Lab is relative to the selected illuminant and observer. sRGB targets use the same white adaptation as the color preview. Matching uses unclipped Lab, independent of the gamma display setting.</p>
           {rgbPreview.clipped && <p className="text-xs text-muted-foreground">This Lab target is outside sRGB; its preview is clipped, but optimization uses the entered Lab coordinates.</p>}
           <div className="space-y-2">
-            <div className="grid grid-cols-[1fr_5rem_5rem] gap-2 text-xs text-muted-foreground"><span>Optimize layer</span><span>Min (nm)</span><span>Max (nm)</span></div>
-            {layerIds.map((id, i) => { const b = getBound(id, i); return <div key={id} className="grid grid-cols-[1fr_5rem_5rem] gap-2 items-center">
+            <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem] gap-2 text-xs text-muted-foreground"><span>Optimize layer</span><span>Min (nm)</span><span>Max (nm)</span></div>
+            {layerIds.map((id, i) => { const b = getBound(id, i); return <div key={id} className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem] gap-2 items-center">
               <div className="flex items-center gap-2 min-w-0"><Checkbox id={`opt-layer-${id}`} checked={b.enabled} onCheckedChange={v => updateBound(id, i, { enabled: v === true })} /><Label htmlFor={`opt-layer-${id}`} className="text-xs truncate">{i + 1}. {layerNames[i]}</Label></div>
               <Input type="number" min={0} step={1} value={b.min} disabled={!b.enabled} aria-label={`Layer ${i + 1} minimum thickness`} className="h-8" onChange={e => updateBound(id, i, { min: Number(e.target.value) })} />
               <Input type="number" min={0} step={1} value={b.max} disabled={!b.enabled} aria-label={`Layer ${i + 1} maximum thickness`} className="h-8" onChange={e => updateBound(id, i, { max: Number(e.target.value) })} />

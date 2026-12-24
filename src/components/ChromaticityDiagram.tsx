@@ -42,9 +42,8 @@ const ChromaticityDiagram: React.FC<ChromaticityDiagramProps> = ({
       <div className="w-full flex justify-center">
         <svg
           width="100%"
-          height="auto"
           viewBox="0 0 476 540"
-          style={{ maxHeight: '400px' }}
+          style={{ maxHeight: '400px', height: 'auto' }}
           className="rounded-lg"
         >
           {/* Base SVG diagram */}

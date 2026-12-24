@@ -56,12 +56,14 @@ export async function optimizeStack(req: OptimizerRequest, controls: RunControls
   let bestScore = Infinity;
   const initialScore = rmsDeltaE(errorsFor(req.layers.map(l => l.thickness)).map(c => c.deltaE));
   const evaluate = (x: number[]) => {
+    if (evaluations >= budget) return Infinity;
     const score = rmsDeltaE(errorsFor(thicknesses(x)).map(c => c.deltaE));
     evaluations++;
     if (Number.isFinite(score) && score < bestScore) { bestScore = score; bestX = x.map(clamp); }
     return Number.isFinite(score) ? score : Infinity;
   };
   const done = () => evaluations >= budget || Date.now() - start >= timeBudget || bestScore < 1e-5;
+  const globalDone = () => done() || evaluations >= budget * .75 || Date.now() - start >= timeBudget * .75;
   const checkpoint = async () => {
     if (evaluations % 20 === 0) {
       controls.onProgress?.(evaluations, bestScore);
@@ -75,14 +77,14 @@ export async function optimizeStack(req: OptimizerRequest, controls: RunControls
   let seed = 123456789;
   const random = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
   if (free.length === 1) {
-    for (let i = 0; i <= 400 && !done(); i++) { evaluate([i / 400]); await checkpoint(); }
+    for (let i = 0; i <= 400 && !globalDone(); i++) { evaluate([i / 400]); await checkpoint(); }
   } else {
     const count = Math.max(24, 10 * free.length);
     const population = Array.from({ length: count }, (_, i) => i === 0 ? [...bestX] : free.map(() => random()));
     const scores: number[] = [];
     for (const x of population) { scores.push(evaluate(x)); await checkpoint(); }
-    for (let gen = 0; gen < 90 && !done(); gen++) {
-      for (let i = 0; i < count && !done(); i++) {
+    for (let gen = 0; gen < 90 && !globalDone(); gen++) {
+      for (let i = 0; i < count && !globalDone(); i++) {
         const indices: number[] = [];
         while (indices.length < 3) { const j = Math.floor(random() * count); if (j !== i && !indices.includes(j)) indices.push(j); }
         const [a, b, c] = indices.map(j => population[j]);
