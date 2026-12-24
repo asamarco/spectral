@@ -1,6 +1,6 @@
 // Coherent thin-film transfer-matrix (Airy recursion) solver for planar isotropic stacks.
 // Refractive index convention: N = n + i k, fields ~ exp(i(kz - wt)).
-import { COPPER_NK, TITANIUM_NK } from './data/metalOpticalConstants';
+import { ALUMINUM_NK, COPPER_NK, TITANIUM_NK } from './data/metalOpticalConstants';
 import { BUILTIN_DIELECTRICS, createOpticalMaterial, interpolateNK, type MaterialRegistry, type OpticalMaterial } from './opticalMaterials';
 
 export type Complex = { re: number; im: number };
@@ -57,12 +57,7 @@ export const MATERIALS: Record<MaterialKey, Material> = {
       [600, 3.95, 0.025], [650, 3.85, 0.016], [700, 3.78, 0.011], [750, 3.73, 0.008], [800, 3.69, 0.006],
     ])
   },
-  Al: {
-    name: 'Al', nk: table([
-      [380, 0.45, 4.60], [400, 0.49, 4.86], [450, 0.62, 5.47], [500, 0.77, 6.08], [550, 0.96, 6.69],
-      [600, 1.20, 7.26], [650, 1.47, 7.79], [700, 1.83, 8.31], [800, 2.80, 8.45],
-    ])
-  },
+  Al: { name: 'Al', nk: (l) => interpolateNK(ALUMINUM_NK, l) },
   Ag: {
     name: 'Ag', nk: table([
       [380, 0.07, 1.80], [400, 0.05, 2.10], [450, 0.04, 2.65], [500, 0.05, 3.10], [550, 0.06, 3.60],

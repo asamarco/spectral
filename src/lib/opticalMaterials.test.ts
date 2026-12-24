@@ -44,6 +44,23 @@ test('custom absorbing substrate reaches TMM and matches complex Fresnel result'
 test('copper uses published Johnson and Christy n,k values', () => {
   expect(MATERIALS.Cu.nk(548.6)).toEqual({ re: 1.02, im: 2.577 });
 });
+test('aluminum uses Cheng 2016 source rows and interpolation in nm', () => {
+  expect(MATERIALS.Al.nk(548.6)).toEqual({ re: 0.58716, im: 5.26268 });
+  expect(MATERIALS.Al.nk(551.04)).toEqual({ re: 0.59319, im: 5.28629 });
+  expect(MATERIALS.Al.nk(550).re).toBeCloseTo(0.5906198361, 9);
+  expect(MATERIALS.Al.nk(550).im).toBeCloseTo(5.2762267213, 9);
+  expect(MATERIALS.Al.nk(380).re).toBeCloseTo(0.2873806897, 9);
+  expect(MATERIALS.Al.nk(780).im).toBeCloseTo(7.0060552632, 9);
+});
+test('Cheng aluminum substrate and finite absorbing layer reach the simulator', () => {
+  const n = 0.590619836065574, k = 5.276226721311476;
+  expect(reflectance('Air', [], 'Al', 550)).toBeCloseTo(((n - 1) ** 2 + k ** 2) / ((n + 1) ** 2 + k ** 2), 10);
+  for (const angle of [0, 45, 75]) {
+    for (const { R } of reflectanceSpectrum('Air', [{ material: 'Al', thickness: 25 }], 'Glass', angle)) {
+      expect(Number.isFinite(R) && R >= 0 && R <= 1).toBe(true);
+    }
+  }
+});
 test('titanium uses published Johnson and Christy n,k values', () => {
   expect(MATERIALS.Ti.nk(549)).toEqual({ re: 2.54, im: 3.43 });
 });
